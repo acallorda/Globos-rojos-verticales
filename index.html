@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>¡Atrapa los Globos Rojos!</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            /* Un fondo oscuro neutral para PC, destacando el área de juego vertical */
+            background: #222; 
+            overflow: hidden;
+            height: 100vh;
+            font-family: 'Arial Rounded MT Bold', 'Helvetica', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Nubes decorativas de fondo */
+        .cloud {
+            background: white;
+            position: absolute;
+            border-radius: 50%;
+            opacity: 0.8;
+            filter: blur(10px);
+            animation: float-cloud 25s linear infinite;
+        }
+        .cloud::before, .cloud::after {
+            content: '';
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+        }
+        .cloud1 { width: 140px; height: 50px; top: 15%; left: -150px; }
+        .cloud2 { width: 110px; height: 40px; top: 45%; left: -120px; animation-delay: 10s; }
+
+        @keyframes float-cloud {
+            to { transform: translateX(calc(100% + 500px)); }
+        }
+
+        /* CONTENEDOR ADAPTATIVO: Proporción vertical de celular */
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: 480px; /* Ancho máximo de pantalla de celular */
+            max-height: 850px; /* Alto máximo para mantener proporción 9:16 */
+            background: linear-gradient(to bottom, #87CEEB, #E0F6FF);
+            box-shadow: 0px 0px 30px rgba(0, 0, 0, 0.5); /* Sombra elegante en PC */
+            overflow: hidden;
+            border-radius: 0px;
+        }
+
+        /* Redondeamos las esquinas solo si se juega en pantallas grandes (PC/Tablet) */
+        @media (min-width: 481px) and (min-height: 500px) {
+            #game-container {
+                border-radius: 20px;
+            }
+        }
+
+        /* Estilo base de los globos (ligeramente más pequeños para pantallas estrechas) */
+        .balloon {
+            position: absolute;
+            width: 75px;
+            height: 95px;
+            border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+            cursor: pointer;
+            animation: float-balloon 6s ease-in-out infinite alternate;
+            transition: transform 0.2s ease, opacity 0.3s ease;
+        }
+
+        /* Canastilla/Nudo del globo */
+        .balloon::after {
+            content: "";
+            position: absolute;
+            bottom: -7px;
+            left: 33px;
+            border-left: 5px solid transparent;
+            border-right: 5px solid transparent;
+            width: 0;
+            height: 0;
+        }
+
+        /* Hilo del globo */
+        .balloon::before {
+            content: "";
+            position: absolute;
+            bottom: -43px;
+            left: 37px;
+            width: 2px;
+            height: 38px;
+            background-color: rgba(0, 0, 0, 0.2);
+        }
+
+        /* Variaciones de color y brillo */
+        .red {
+            background: radial-gradient(circle at 25px 25px, #ff6b6b, #e60000);
+            box-shadow: inset -8px -8px 15px rgba(0,0,0,0.15);
+        }
+        .red::after { border-bottom: 9px solid #e60000; }
+
+        .blue {
+            background: radial-gradient(circle at 25px 25px, #4dadff, #0066cc);
+            box-shadow: inset -8px -8px 15px rgba(0,0,0,0.15);
+        }
+        .blue::after { border-bottom: 9px solid #0066cc; }
+
+        /* Efecto al hacer clic o explotar */
+        .balloon.pop {
+            transform: scale(1.4);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* Movimiento de flotación aleatorio simulado */
+        @keyframes float-balloon {
+            0% { transform: translateY(0) translateX(0) rotate(-3deg); }
+            50% { transform: translateY(-15px) translateX(8px) rotate(3deg); }
+            100% { transform: translateY(-30px) translateX(-4px) rotate(-1deg); }
+        }
+
+        /* Estrella de Victoria (Tamaño adaptado) */
+        #victory-star {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            font-size: 140px;
+            color: #ffd700;
+            text-shadow: 0 0 25px #ffaa00, 0 0 50px #ffea00;
+            cursor: pointer;
+            z-index: 10;
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #victory-star.show {
+            transform: translate(-50%, -50%) scale(1);
+            animation: pulse-star 2s infinite alternate;
+        }
+
+        @keyframes pulse-star {
+            0% { transform: translate(-50%, -50%) scale(1); }
+            100% { transform: translate(-50%, -50%) scale(1.1); rotate: 15deg; }
+        }
+
+        /* Título del juego (Ajustado para no ocupar tanto espacio horizontal) */
+        #instruction {
+            position: absolute;
+            top: 25px;
+            width: 100%;
+            padding: 0 10px;
+            text-align: center;
+            font-size: 20px;
+            color: #004080;
+            text-shadow: 1px 1px 2px white;
+            z-index: 5;
+            line-height: 1.3;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="instruction">¡Encuentra y explota los 3 globos rojos! 🎈</div>
+        
+        <div class="cloud cloud1"></div>
+        <div class="cloud cloud2"></div>
+
+        <div id="victory-star">⭐</div>
+    </div>
+
+    <script>
+        const container = document.getElementById('game-container');
+        const star = document.getElementById('victory-star');
+        
+        let redBalloonsLeft = 3;
+
+        /* NUEVAS COORDENADAS VERTICALES: 
+           Se distribuyeron mejor a lo alto (top desde 20% hasta 70%) 
+           y más juntos horizontalmente (left entre 12% y 75%) para que no se corten en celular.
+        */
+        const balloonData = [
+            { color: 'red', left: '15%', top: '22%', delay: '0s' },
+            { color: 'blue', left: '55%', top: '35%', delay: '1s' },
+            { color: 'red', left: '20%', top: '52%', delay: '0.5s' },
+            { color: 'blue', left: '65%', top: '68%', delay: '1.5s' },
+            { color: 'red', left: '60%', top: '18%', delay: '2s' }
+        ];
+
+        // Función para generar sonidos usando la API de Audio Web nativa
+        function playTone(freq, type, duration) {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            oscillator.type = type;
+            oscillator.frequency.value = freq;
+            
+            gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + duration);
+        }
+
+        // Sonido rápido de explosión (pop)
+        function playPopSound() {
+            playTone(150, 'triangle', 0.15);
+        }
+
+        // Melodía de victoria arpegiada
+        function playVictorySound() {
+            const notes = [523.25, 659.25, 783.99, 1046.50]; // Acorde de Do Mayor
+            notes.forEach((freq, index) => {
+                setTimeout(() => {
+                    playTone(freq, 'sine', 0.4);
+                }, index * 150);
+            });
+        }
+
+        // Crear e introducir los globos en la pantalla
+        balloonData.forEach(data => {
+            const balloon = document.createElement('div');
+            balloon.className = `balloon ${data.color}`;
+            
+            balloon.style.left = data.left;
+            balloon.style.top = data.top;
+            balloon.style.animationDelay = data.delay;
+
+            // Evento de interacción (funciona con clics y toques de pantalla "tap")
+            balloon.addEventListener('click', () => {
+                if (data.color === 'red' && !balloon.classList.contains('pop')) {
+                    balloon.classList.add('pop');
+                    playPopSound();
+                    redBalloonsLeft--;
+
+                    // Verificación de victoria
+                    if (redBalloonsLeft === 0) {
+                        setTimeout(() => {
+                            star.classList.add('show');
+                            playVictorySound();
+                        }, 400);
+                    }
+                } else if (data.color === 'blue') {
+                    // Feedback visual si tocan el azul incorrecto
+                    balloon.style.transform = 'scale(0.9)';
+                    setTimeout(() => balloon.style.transform = '', 200);
+                }
+            });
+
+            container.appendChild(balloon);
+        });
+
+        // Reiniciar el juego al hacer clic en la estrella dorada
+        star.addEventListener('click', () => {
+            location.reload();
+        });
+    </script>
+</body>
+</html>
